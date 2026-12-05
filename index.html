@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ClipFlow Studio — AI Content Repurposing & Mobile Video Editor</title>
+  <meta name="description" content="Turn raw videos, ideas, and scripts into viral short-form clips with AI hooks, multi-clip editing, captions, music mixing, and instant export." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Paystack Inline SDK -->
+  <script src="https://js.paystack.co/v1/inline.js"></script>
+  <!-- Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #09090b;
+      color: #fafafa;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121215;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 999px;
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #27272a;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #8b5cf6;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+    }
+
+    .glass-panel {
+      background: rgba(24, 24, 27, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .gradient-text {
+      background: linear-gradient(135deg, #a78bfa 0%, #38bdf8 50%, #f472b6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .canvas-checker {
+      background-color: #0f0f12;
+      background-image: radial-gradient(#27272a 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-violet-500 selection:text-white">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none w-[92%] max-w-sm"></div>
+
+  <!-- Sticky Navigation Header -->
+  <header class="sticky top-0 z-50 glass-panel border-b border-white/10 px-3 py-2.5">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <button onclick="switchTab('home')" class="flex items-center gap-2 text-left shrink-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-violet-600/30 font-black text-white text-sm">
+          ⚡
+        </div>
+        <div>
+          <div class="font-extrabold text-sm sm:text-base tracking-tight leading-none text-white">ClipFlow</div>
+          <span class="text-[9px] font-bold tracking-widest uppercase px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">STUDIO</span>
+        </div>
+      </button>
+
+      <!-- Main Tab Switcher -->
+      <nav class="flex items-center bg-zinc-900/90 p-1 rounded-xl border border-white/10">
+        <button id="nav-home" onclick="switchTab('home')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-violet-600 text-white">
+          Home
+        </button>
+        <button id="nav-ai" onclick="switchTab('ai')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-white">
+          ✨ AI Studio
+        </button>
+        <button id="nav-editor" onclick="switchTab('editor')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-white">
+          🎬 Editor
+        </button>
+      </nav>
+
+      <!-- Right Actions: Auth & Settings -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="auth-header-btn" onclick="openAuthModal()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition">
+          Sign In
+        </button>
+        <button onclick="openSettingsModal()" title="Studio Settings" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 flex items-center justify-center text-zinc-300 transition">
+          ⚙️
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== VIEW 1: HOME & PRICING ==================== -->
+  <main id="view-home" class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-14">
+    <!-- Hero -->
+    <section class="text-center max-w-3xl mx-auto pt-2 space-y-5">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-semibold">
+        <span>🚀 Built for Short-Form Creators</span>
+        <span class="text-zinc-600">•</span>
+        <span>14-Day Free Trial</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-[1.1]">
+        Turn Ideas & Raw Clips Into <span class="gradient-text">Viral Shorts</span> in Minutes.
+      </h1>
+
+      <p class="text-zinc-400 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+        Generate scroll-stopping hooks and scripts with AI, then stitch, trim, split, caption, score, and export full-length vertical videos right in your browser.
+      </p>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <button onclick="switchTab('editor')" class="px-5 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-violet-600/30 transition">
+          🎬 Open Video Editor
+        </button>
+        <button onclick="switchTab('ai')" class="px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-sm border border-white/10 transition">
+          ✨ Generate Viral Scripts
+        </button>
+      </div>
+
+      <!-- Active Plan Status Banner -->
+      <div id="user-plan-banner" class="hidden max-w-md mx-auto p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 flex items-center justify-between">
+        <span id="user-plan-text">Active Plan: Free Starter</span>
+        <button onclick="signOutUser()" class="underline text-emerald-300 font-semibold">Sign Out</button>
+      </div>
+    </section>
+
+    <!-- Feature Grid -->
+    <section class="grid sm:grid-cols-3 gap-4">
+      <div class="glass-panel rounded-2xl p-5 space-y-2">
+        <div class="w-10 h-10 rounded-xl bg-violet-500/20 text-violet-300 flex items-center justify-center text-lg font-bold">✂️</div>
+        <h3 class="font-bold text-base">CapCut-Style Timeline</h3>
+        <p class="text-xs text-zinc-400 leading-relaxed">Multi-clip stitching, exact In/Out trim handles, playhead clip splitting, speed control, and full-length video export.</p>
+      </div>
+      <div class="glass-panel rounded-2xl p-5 space-y-2">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-lg font-bold">💬</div>
+        <h3 class="font-bold text-base">Animated Text & Stickers</h3>
+        <p class="text-xs text-zinc-400 leading-relaxed">Layer multiple bold captions with Pop, Fade, or Slide animations, custom styles, and drag-and-drop creator stickers.</p>
+      </div>
+      <div class="glass-panel rounded-2xl p-5 space-y-2">
+        <div class="w-10 h-10 rounded-xl bg-pink-500/20 text-pink-300 flex items-center justify-center text-lg font-bold">🎵</div>
+        <h3 class="font-bold text-base">Audio & Music Mixing</h3>
+        <p class="text-xs text-zinc-400 leading-relaxed">Import background MP3 tracks, balance original clip audio against your soundtrack, and render with crisp sound.</p>
+      </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section id="pricing-section" class="space-y-6">
+      <div class="text-center space-y-2">
+        <h2 class="text-2xl sm:text-3xl font-black">Simple Creator Pricing</h2>
+        <p class="text-xs sm:text-sm text-zinc-400">Start free or unlock unlimited exports and AI workflows with instant Paystack checkout.</p>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-5">
+        <!-- Tier 1: Weekly Starter (GHS 7.50) -->
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-6">
+          <div class="space-y-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Creator Pass</span>
+            <h3 class="text-xl font-extrabold">Weekly Access</h3>
+            <div class="flex items-baseline gap-1">
+              <span class="text-3xl font-black">GHS 7.50</span>
+              <span class="text-xs text-zinc-400">/ week</span>
+            </div>
+            <p class="text-xs text-zinc-400">Low-commitment pass for quick campaigns and weekly content batches.</p>
+            <ul class="space-y-2 text-xs text-zinc-300 pt-2">
+              <li>✅ Full CapCut-Style Timeline & Split</li>
+              <li>✅ Unlimited Multi-Clip Exports</li>
+              <li>✅ Music Track & Sticker Layers</li>
+              <li>✅ 25 AI Script & Hook Generations</li>
+            </ul>
+          </div>
+          <button onclick="startPaystackCheckout('weekly', 750, 'ClipFlow Weekly Pass')" class="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs border border-white/10 transition">
+            Subscribe Weekly — GHS 7.50
+          </button>
+        </div>
+
+        <!-- Tier 2: Monthly Studio (GHS 70) -->
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-6 border-2 border-violet-500 relative shadow-xl shadow-violet-600/15">
+          <div class="absolute -top-3 right-5 px-3 py-0.5 rounded-full bg-violet-600 text-[10px] font-extrabold uppercase tracking-wider text-white">
+            Most Popular
+          </div>
+          <div class="space-y-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-violet-400">Creator Monthly</span>
+            <h3 class="text-xl font-extrabold">Studio Monthly</h3>
+            <div class="flex items-baseline gap-1">
+              <span class="text-3xl font-black">GHS 70</span>
+              <span class="text-xs text-zinc-400">/ month</span>
+            </div>
+            <p class="text-xs text-zinc-400">Everything you need for daily TikTok, Reels, and YouTube Shorts growth.</p>
+            <ul class="space-y-2 text-xs text-zinc-300 pt-2">
+              <li>✅ Everything in Weekly Access</li>
+              <li>✅ No Watermark Full-Length Exports</li>
+              <li>✅ Unlimited AI Hooks, Scripts & Captions</li>
+              <li>✅ Priority Preset & Filter Updates</li>
+            </ul>
+          </div>
+          <button onclick="startPaystackCheckout('monthly', 7000, 'ClipFlow Studio Monthly')" class="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-violet-600/30 transition">
+            Upgrade Monthly — GHS 70
+          </button>
+        </div>
+
+        <!-- Tier 3: Creator Pro (GHS 150) -->
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-6">
+          <div class="space-y-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-pink-400">Agency & Power</span>
+            <h3 class="text-xl font-extrabold">Creator Pro</h3>
+            <div class="flex items-baseline gap-1">
+              <span class="text-3xl font-black">GHS 150</span>
+              <span class="text-xs text-zinc-400">/ month</span>
+            </div>
+            <p class="text-xs text-zinc-400">Built for multi-channel creators, editors, and brand managers.</p>
+            <ul class="space-y-2 text-xs text-zinc-300 pt-2">
+              <li>✅ All Studio Monthly Features</li>
+              <li>✅ 60 FPS High-Bitrate Export Mode</li>
+              <li>✅ Multi-Layer Text & Sticker Templates</li>
+              <li>✅ Commercial Client Usage Rights</li>
+            </ul>
+          </div>
+          <button onclick="startPaystackCheckout('pro', 15000, 'ClipFlow Creator Pro')" class="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs border border-white/10 transition">
+            Go Pro — GHS 150
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== VIEW 2: AI CONTENT STUDIO ==================== -->
+  <main id="view-ai" class="hidden flex-1 max-w-4xl w-full mx-auto px-4 py-6 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="text-xl font-extrabold">✨ AI Viral Repurposing Studio</h2>
+        <p class="text-xs text-zinc-400">Turn any topic, product, or raw transcript into hooks, scripts, and ready-to-paste video captions.</p>
+      </div>
+      <span class="text-[11px] px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-300 border border-violet-500/30 self-start">
+        1-Click Send to Editor
+      </span>
+    </div>
+
+    <div class="glass-panel rounded-2xl p-4 sm:p-6 space-y-4">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1">Content Format</label>
+          <select id="ai-format" class="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+            <option value="tiktok">TikTok / Reels Viral Hook + Script (30s)</option>
+            <option value="youtube">YouTube Shorts Storytelling Breakdown (60s)</option>
+            <option value="promo">Product / Offer Promo Video</option>
+            <option value="captions">5 Punchy On-Screen Caption Hooks</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1">Tone & Energy</label>
+          <select id="ai-tone" class="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white">
+            <option value="bold">Bold & High-Retention</option>
+            <option value="educational">Clear & Educational</option>
+            <option value="story">Authentic Storyteller</option>
+            <option value="hype">Fast-Paced & Energetic</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-zinc-300 mb-1">Topic, Product, or Raw Notes</label>
+        <textarea id="ai-prompt-input" rows="4" placeholder="Example: 3 mistakes new online sellers make when pricing digital products..." class="w-full bg-zinc-900 border border-white/10 rounded-xl p-3 text-xs text-white placeholder:text-zinc-500 focus:border-violet-500 outline-none"></textarea>
+      </div>
+
+      <button id="ai-generate-btn" onclick="generateAIContent()" class="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-violet-600/25 transition">
+        ✨ Generate Hooks & Script
+      </button>
+    </div>
+
+    <!-- AI Output Card -->
+    <div id="ai-output-card" class="hidden glass-panel rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-violet-300 uppercase tracking-wider">Generated Script & Hook</span>
+        <div class="flex gap-2">
+          <button onclick="copyAIOutput()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold border border-white/10">
+            Copy
+          </button>
+          <button onclick="sendHookToEditor()" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white">
+            Send Hook to Editor →
+          </button>
+        </div>
+      </div>
+      <pre id="ai-output-text" class="whitespace-pre-wrap font-sans text-xs sm:text-sm text-zinc-200 leading-relaxed bg-zinc-950/70 p-4 rounded-xl border border-white/5"></pre>
+    </div>
+  </main>
+
+  <!-- ==================== VIEW 3: CAPCUT-STYLE VIDEO EDITOR ==================== -->
+  <main id="view-editor" class="hidden flex-1 max-w-6xl w-full mx-auto px-3 py-4 space-y-4">
+
+    <!-- Top Editor Mode & Aspect Ratio Bar -->
+    <div class="glass-panel rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-violet-600/20 text-violet-300 border border-violet-500/30">
+          🎬 CapCut Mode
+        </span>
+        <div class="flex bg-zinc-900 p-0.5 rounded-lg border border-white/10 text-[11px] font-semibold">
+          <button onclick="setAspectRatio('9:16')" id="ratio-9-16" class="ratio-btn px-2 py-1 rounded-md bg-violet-600 text-white">9:16 TikTok</button>
+          <button onclick="setAspectRatio('16:9')" id="ratio-16-9" class="ratio-btn px-2 py-1 rounded-md text-zinc-400">16:9 YT</button>
+          <button onclick="setAspectRatio('1:1')" id="ratio-1-1" class="ratio-btn px-2 py-1 rounded-md text-zinc-400">1:1 Square</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="loadDemoCanvas()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-cyan-300 border border-white/10">
+          ✨ Demo Clip
+        </button>
+        <button id="export-btn" onclick="exportFullVideo()" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20 transition">
+          ⬇ Export Full Video
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Editor Grid: Preview Canvas + Tool Drawers -->
+    <div class="grid lg:grid-cols-12 gap-4 items-start">
+
+      <!-- LEFT / TOP: Preview Canvas & Playback Transport -->
+      <div class="lg:col-span-6 space-y-3">
+        <div class="glass-panel rounded-2xl p-3 flex flex-col items-center justify-center canvas-checker relative">
+          <!-- Canvas Wrapper -->
+          <div id="canvas-stage" class="relative flex items-center justify-center w-full overflow-hidden rounded-xl shadow-2xl bg-black border border-white/10" style="max-height: 430px;">
+            <canvas id="editor-canvas" width="540" height="960" class="max-h-[430px] w-auto h-auto object-contain touch-none cursor-grab active:cursor-grabbing"></canvas>
+
+            <!-- Export Progress Overlay -->
+            <div id="export-overlay" class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-3 z-20">
+              <div class="w-10 h-10 border-4 border-violet-500 border-t-transparent rounded-full animate-spin"></div>
+              <p class="font-extrabold text-sm text-white">Rendering Full-Length Video...</p>
+              <p id="export-status-text" class="text-xs text-zinc-400">Encoding frames & mixed audio (0%)</p>
+              <div class="w-48 h-2 bg-zinc-800 rounded-full overflow-hidden">
+                <div id="export-progress-bar" class="h-full bg-emerald-400 w-0 transition-all duration-150"></div>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-[10px] text-zinc-500 mt-2">💡 Tip: Drag any text layer or sticker directly on the video preview to reposition.</p>
+
+          <!-- Transport Controls -->
+          <div class="w-full mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button id="play-pause-btn" onclick="togglePlayPause()" class="px-4 py-2 rounded-xl bg-white text-zinc-950 font-extrabold text-xs flex items-center gap-1.5 shadow">
+                ▶ Play
+              </button>
+              <button onclick="splitClipAtPlayhead()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs border border-white/10" title="Split active clip at current time">
+                ✂️ Split
+              </button>
+            </div>
+
+            <div class="text-xs font-mono text-zinc-300">
+              <span id="time-current">00:00.0</span> / <span id="time-total">00:00.0</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-zinc-400">Speed:</span>
+              <select id="playback-speed" onchange="updatePlaybackSpeed(this.value)" class="bg-zinc-900 border border-white/10 rounded-lg px-2 py-1 text-xs font-semibold text-white">
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Scrub Timeline Bar -->
+          <div class="w-full mt-2.5">
+            <input id="timeline-scrubber" type="range" min="0" max="1000" value="0" oninput="scrubTimeline(this.value)" class="w-full" />
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT / BOTTOM: CapCut Tool Tabs & Inspector -->
+      <div class="lg:col-span-6 space-y-3">
+        <!-- Tool Category Switcher -->
+        <div class="glass-panel rounded-2xl p-1.5 grid grid-cols-5 gap-1 text-[11px] font-bold">
+          <button onclick="switchEditorTool('media')" id="tool-tab-media" class="ed-tool-btn py-2 rounded-xl bg-violet-600 text-white flex flex-col items-center gap-0.5">
+            <span>🎞️</span><span>Clips</span>
+          </button>
+          <button onclick="switchEditorTool('text')" id="tool-tab-text" class="ed-tool-btn py-2 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5">
+            <span>💬</span><span>Text</span>
+          </button>
+          <button onclick="switchEditorTool('audio')" id="tool-tab-audio" class="ed-tool-btn py-2 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5">
+            <span>🎵</span><span>Audio</span>
+          </button>
+          <button onclick="switchEditorTool('stickers')" id="tool-tab-stickers" class="ed-tool-btn py-2 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5">
+            <span>😎</span><span>Stickers</span>
+          </button>
+          <button onclick="switchEditorTool('filters')" id="tool-tab-filters" class="ed-tool-btn py-2 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5">
+            <span>🎨</span><span>Adjust</span>
+          </button>
+        </div>
+
+        <!-- PANEL 1: CLIPS, MULTI-CLIP TIMELINE & TRIM/SPLIT -->
+        <div id="tool-panel-media" class="glass-panel rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-300">Multi-Clip Timeline</h3>
+            <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition">
+              + Add Video Clips
+              <input type="file" id="video-upload-input" accept="video/*" multiple onchange="handleVideoUpload(event)" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Clip Track List -->
+          <div id="clip-list-container" class="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+            <div class="w-full text-center py-6 rounded-xl border border-dashed border-white/15 text-xs text-zinc-400">
+              No video clips yet. Tap <strong>+ Add Video Clips</strong> or <strong>✨ Demo Clip</strong> to start editing.
+            </div>
+          </div>
+
+          <!-- Active Clip Trim & Split Controls -->
+          <div id="active-clip-inspector" class="hidden pt-3 border-t border-white/10 space-y-3">
+            <div class="flex items-center justify-between">
+              <span id="selected-clip-label" class="text-xs font-bold text-violet-300">Clip 1 Trim Controls</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="moveSelectedClip(-1)" class="px-2 py-1 rounded bg-zinc-800 text-[11px] hover:bg-zinc-700" title="Move Left">◀</button>
+                <button onclick="moveSelectedClip(1)" class="px-2 py-1 rounded bg-zinc-800 text-[11px] hover:bg-zinc-700" title="Move Right">▶</button>
+                <button onclick="splitClipAtPlayhead()" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold">✂️ Split</button>
+                <button onclick="deleteSelectedClip()" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold">🗑</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                  <span>Trim Start (In)</span>
+                  <span id="trim-start-val" class="font-mono text-white">0.0s</span>
+                </div>
+                <input id="trim-start-slider" type="range" min="0" max="100" step="0.1" value="0" oninput="updateClipTrim('start', this.value)" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                  <span>Trim End (Out)</span>
+                  <span id="trim-end-val" class="font-mono text-white">0.0s</span>
+                </div>
+                <input id="trim-end-slider" type="range" min="0" max="100" step="0.1" value="100" oninput="updateClipTrim('end', this.value)" class="w-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: MULTI-LAYER ANIMATED TEXT & CAPTIONS -->
+        <div id="tool-panel-text" class="hidden glass-panel rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-300">Text & Caption Layers</h3>
+            <button onclick="addTextLayer()" class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">
+              + Add Text Layer
+            </button>
+          </div>
+
+          <!-- Active Text Layer Selector Pills -->
+          <div id="text-layers-list" class="flex flex-wrap gap-1.5"></div>
+
+          <!-- Active Text Editor Form -->
+          <div id="text-layer-editor" class="space-y-3 pt-2 border-t border-white/10">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-semibold text-zinc-400">Caption / Hook Text</label>
+                <button onclick="deleteActiveTextLayer()" class="text-[11px] text-rose-400 hover:underline">Remove Layer</button>
+              </div>
+              <textarea id="text-content-input" rows="2" placeholder="Type your caption or hook here..." oninput="updateActiveText('text', this.value)" class="w-full bg-zinc-900 border border-white/10 rounded-xl p-2.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-violet-500"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">CapCut Style</label>
+                <select id="text-style-select" onchange="updateActiveText('style', this.value)" class="w-full bg-zinc-900 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
+                  <option value="pill">Bold Purple Pill</option>
+                  <option value="box">Yellow Highlight Box</option>
+                  <option value="outline">TikTok Classic Outline</option>
+                  <option value="neon">Cyan Neon Glow</option>
+                  <option value="minimal">Clean White Shadow</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Animation</label>
+                <select id="text-anim-select" onchange="updateActiveText('anim', this.value)" class="w-full bg-zinc-900 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
+                  <option value="none">None (Static)</option>
+                  <option value="pop">Pop Bounce</option>
+                  <option value="fade">Smooth Fade In</option>
+                  <option value="slide">Slide Up</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Text Size: <span id="text-size-val">34</span>px</label>
+                <input id="text-size-slider" type="range" min="18" max="68" value="34" oninput="updateActiveText('size', Number(this.value))" class="w-full mt-1" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 3: AUDIO & MUSIC MIXER -->
+        <div id="tool-panel-audio" class="hidden glass-panel rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-300">Audio & Music Track</h3>
+            <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">
+              + Import Music (MP3/WAV)
+              <input type="file" id="audio-upload-input" accept="audio/*" onchange="handleAudioUpload(event)" class="hidden" />
+            </label>
+          </div>
+
+          <div id="audio-track-badge" class="p-3 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-between text-xs">
+            <span id="audio-track-name" class="text-zinc-400 truncate">No background music track selected</span>
+            <button id="remove-audio-btn" onclick="removeAudioTrack()" class="hidden text-rose-400 font-bold ml-2">Remove</button>
+          </div>
+
+          <div class="space-y-3 pt-1">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-zinc-300">Original Video Audio Volume</span>
+                <span id="vid-vol-label" class="font-mono text-violet-300">100%</span>
+              </div>
+              <input id="vid-vol-slider" type="range" min="0" max="100" value="100" oninput="updateVolumes()" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-zinc-300">Background Music Volume</span>
+                <span id="bgm-vol-label" class="font-mono text-cyan-300">65%</span>
+              </div>
+              <input id="bgm-vol-slider" type="range" min="0" max="100" value="65" oninput="updateVolumes()" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 4: STICKERS & OVERLAYS -->
+        <div id="tool-panel-stickers" class="hidden glass-panel rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-300">Tap to Add Sticker</h3>
+            <button onclick="clearAllStickers()" class="text-[11px] text-rose-400 hover:underline">Clear Stickers</button>
+          </div>
+
+          <div class="grid grid-cols-6 gap-2 text-center">
+            <button onclick="addSticker('🔥')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">🔥</button>
+            <button onclick="addSticker('👇')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">👇</button>
+            <button onclick="addSticker('🚨')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">🚨</button>
+            <button onclick="addSticker('💯')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">💯</button>
+            <button onclick="addSticker('⚡')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">⚡</button>
+            <button onclick="addSticker('👀')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">👀</button>
+            <button onclick="addSticker('💰')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">💰</button>
+            <button onclick="addSticker('🎬')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">🎬</button>
+            <button onclick="addSticker('✅')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">✅</button>
+            <button onclick="addSticker('🚀')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">🚀</button>
+            <button onclick="addSticker('❤️')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">❤️</button>
+            <button onclick="addSticker('🎙️')" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-2xl border border-white/5">🎙️</button>
+          </div>
+
+          <div id="sticker-controls" class="hidden pt-3 border-t border-white/10 space-y-2">
+            <div class="flex justify-between text-xs">
+              <span class="text-zinc-300">Selected Sticker Size: <span id="sticker-size-val">64</span>px</span>
+              <button onclick="deleteSelectedSticker()" class="text-rose-400 font-bold">Delete Sticker</button>
+            </div>
+            <input id="sticker-size-slider" type="range" min="28" max="140" value="64" oninput="resizeSelectedSticker(this.value)" class="w-full" />
+          </div>
+        </div>
+
+        <!-- PANEL 5: FILTERS, COLOR ADJUSTMENTS & ZOOM -->
+        <div id="tool-panel-filters" class="hidden glass-panel rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-300">Filters & Color Grading</h3>
+            <button onclick="resetAdjustments()" class="text-[11px] text-violet-400 hover:underline">Reset All</button>
+          </div>
+
+          <!-- Preset Pills -->
+          <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs font-semibold">
+            <button onclick="applyFilterPreset('none')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 shrink-0">Original</button>
+            <button onclick="applyFilterPreset('vivid')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 shrink-0">Vivid Pop</button>
+            <button onclick="applyFilterPreset('cinema')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 shrink-0">Cinema Moody</button>
+            <button onclick="applyFilterPreset('bw')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 shrink-0">B&W Noir</button>
+            <button onclick="applyFilterPreset('warm')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 shrink-0">Golden Warm</button>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <div class="flex justify-between text-zinc-400 mb-1"><span>Brightness</span><span id="adj-bright-val">100%</span></div>
+              <input id="adj-bright" type="range" min="50" max="160" value="100" oninput="updateAdjustments()" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-zinc-400 mb-1"><span>Contrast</span><span id="adj-contrast-val">100%</span></div>
+              <input id="adj-contrast" type="range" min="50" max="170" value="100" oninput="updateAdjustments()" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-zinc-400 mb-1"><span>Saturation</span><span id="adj-sat-val">100%</span></div>
+              <input id="adj-sat" type="range" min="0" max="200" value="100" oninput="updateAdjustments()" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-zinc-400 mb-1"><span>Zoom / Scale</span><span id="adj-zoom-val">100%</span></div>
+              <input id="adj-zoom" type="range" min="100" max="180" value="100" oninput="updateAdjustments()" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== MODAL: SUPABASE AUTH ==================== -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-4 relative">
+      <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
+      <div class="space-y-1">
+        <h3 class="text-lg font-extrabold">ClipFlow Creator Account</h3>
+        <p class="text-xs text-zinc-400">Sign in or start your 14-day free trial to sync your subscription tier.</p>
+      </div>
+
+      <form onsubmit="event.preventDefault(); handleSignIn();" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1">Email Address</label>
+          <input id="auth-email" name="email" autocomplete="email" type="email" placeholder="you@example.com" class="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white outline-none focus:border-violet-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1">Password</label>
+          <input id="auth-password" name="password" autocomplete="current-password" type="password" placeholder="••••••••" class="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white outline-none focus:border-violet-500" />
+        </div>
+
+        <div class="space-y-2 pt-2">
+          <button type="submit" id="btn-signin" class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs transition">
+            Sign In
+          </button>
+          <button type="button" id="btn-signup" onclick="handleSignUp()" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs border border-white/10 transition">
+            Create Free Account (Starts 14d Trial)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: STUDIO SETTINGS ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-4 relative">
+      <button onclick="closeSettingsModal()" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
+      <div class="space-y-1">
+        <h3 class="text-lg font-extrabold">⚙️ Studio Preferences</h3>
+        <p class="text-xs text-zinc-400">Optional: Add your own Gemini API key to power custom AI script generation.</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-zinc-300 mb-1">Google Gemini API Key (Optional)</label>
+        <input id="gemini-key-input" type="password" placeholder="AIzaSy..." class="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white outline-none focus:border-violet-500" />
+        <p class="text-[11px] text-zinc-500 mt-1">Stored locally in your browser only. Leave blank to use built-in viral script templates.</p>
+      </div>
+
+      <button onclick="saveStudioSettings()" class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs transition">
+        Save Preferences
+      </button>
+    </div>
+  </div>
+
+  <!-- Hidden Media Elements for Canvas Compositing -->
+  <video id="hidden-video-player" playsinline crossOrigin="anonymous" class="hidden"></video>
+  <audio id="hidden-bgm-player" crossOrigin="anonymous" loop class="hidden"></audio>
+
+  <script>
+    // ==================== LIVE SUPABASE & PAYSTACK CONFIGURATION ====================
+    const PAYSTACK_PUBLIC_KEY = 'pk_live_e3fb5ad63ad1aed0e62214cac976502c3f5beef8';
+    const SUPABASE_URL = 'https://plyayqcnosawfzdxpkop.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBseWF5cWNub3Nhd2Z6ZHhwa29wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MTcyMjAsImV4cCI6MjExMTE5MzIyMH0.GTtY-Ml0yO3_JXalZWfuRKec5qQwYYqk3DdPo023z60';
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentUser = null;
+    let userPlan = localStorage.getItem('clipflow_plan') || 'free';
+
+    // ==================== TOAST HELPER ====================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-zinc-900/95 border-white/15 text-white',
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+      };
+      el.className = `px-4 py-3 rounded-xl border text-xs font-semibold shadow-2xl transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tab) {
+      ['home', 'ai', 'editor'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          btn.classList.add('bg-violet-600', 'text-white');
+          btn.classList.remove('text-zinc-400');
+        } else {
+          btn.classList.remove('bg-violet-600', 'text-white');
+          btn.classList.add('text-zinc-400');
+        }
+      });
+      if (tab === 'editor') renderCanvasFrame();
+    }
+
+    // ==================== SUPABASE AUTHENTICATION ====================
+    function openAuthModal() {
+      document.getElementById('auth-modal').classList.remove('hidden');
+    }
+    function closeAuthModal() {
+      document.getElementById('auth-modal').classList.add('hidden');
+    }
+
+    async function syncUserProfile(user) {
+      if (!user) return;
+      currentUser = user;
+      try {
+        const { data } = await supabaseClient
+          .from('profiles')
+          .select('plan_tier')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (data && data.plan_tier) {
+          userPlan = data.plan_tier;
+          localStorage.setItem('clipflow_plan', userPlan);
+        } else {
+          await supabaseClient.from('profiles').upsert({
+            id: user.id,
+            email: user.email,
+            plan_tier: userPlan || 'trial'
+          });
+        }
+      } catch (err) {
+        console.warn('Profile sync info:', err);
+      }
+      updateAuthUI();
+    }
+
+    // Restore existing session on load
+    supabaseClient.auth.getSession().then(({ data }) => {
+      if (data && data.session && data.session.user) {
+        syncUserProfile(data.session.user);
+      }
+    });
+
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      if (session && session.user) {
+        syncUserProfile(session.user);
+      } else {
+        currentUser = null;
+        updateAuthUI();
+      }
+    });
+
+    async function handleSignUp() {
+      const emailInput = document.getElementById('auth-email');
+      const passInput = document.getElementById('auth-password');
+      const email = (emailInput.value || '').trim();
+      const password = passInput.value || '';
+
+      if (!email || !password) {
+        return showToast('Please type your email and a password (min 6 characters).', 'error');
+      }
+      if (password.length < 6) {
+        return showToast('Password must be at least 6 characters long.', 'error');
+      }
+
+      const btn = document.getElementById('btn-signup');
+      btn.disabled = true;
+      btn.textContent = 'Creating Account...';
+
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+
+      btn.disabled = false;
+      btn.textContent = 'Create Free Account (Starts 14d Trial)';
+
+      if (error) {
+        return showToast(error.message, 'error');
+      }
+
+      if (data.session && data.user) {
+        userPlan = 'trial';
+        localStorage.setItem('clipflow_plan', 'trial');
+        await syncUserProfile(data.user);
+        closeAuthModal();
+        showToast('Account created! Your 14-day free trial is active.', 'success');
+      } else {
+        closeAuthModal();
+        showToast('Account created! Check your email inbox to confirm, or sign in.', 'success');
+      }
+    }
+
+    async function handleSignIn() {
+      const emailInput = document.getElementById('auth-email');
+      const passInput = document.getElementById('auth-password');
+      const email = (emailInput.value || '').trim();
+      const password = passInput.value || '';
+
+      if (!email || !password) {
+        return showToast('Please tap the password box and enter your password.', 'error');
+      }
+
+      const btn = document.getElementById('btn-signin');
+      btn.disabled = true;
+      btn.textContent = 'Signing In...';
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+      btn.disabled = false;
+      btn.textContent = 'Sign In';
+
+      if (error) {
+        return showToast(error.message, 'error');
+      }
+
+      if (data.user) {
+        await syncUserProfile(data.user);
+        closeAuthModal();
+        showToast('Welcome back to ClipFlow Studio!', 'success');
+      }
+    }
+
+    async function signOutUser() {
+      await supabaseClient.auth.signOut();
+      currentUser = null;
+      updateAuthUI();
+      showToast('Signed out.');
+    }
+
+    function updateAuthUI() {
+      const btn = document.getElementById('auth-header-btn');
+      const banner = document.getElementById('user-plan-banner');
+      const planText = document.getElementById('user-plan-text');
+      if (currentUser && currentUser.email) {
+        btn.textContent = currentUser.email.split('@')[0];
+        banner.classList.remove('hidden');
+        planText.textContent = `Signed in as ${currentUser.email} • Plan: ${userPlan.toUpperCase()}`;
+      } else {
+        btn.textContent = 'Sign In';
+        banner.classList.add('hidden');
+      }
+    }
+
+    // ==================== PAYSTACK CHECKOUT (HARDCODED LIVE KEY) ====================
+    function startPaystackCheckout(planId, amountPesewas, planLabel) {
+      const email = (currentUser && currentUser.email)
+        ? currentUser.email
+        : prompt('Enter your email address for your receipt & account activation:');
+
+      if (!email || !email.includes('@')) {
+        return showToast('Please provide a valid email address to continue.', 'error');
+      }
+
+      if (typeof PaystackPop === 'undefined') {
+        return showToast('Paystack checkout is loading. Check your internet and try again.', 'error');
+      }
+
+      const handler = PaystackPop.setup({
+        key: PAYSTACK_PUBLIC_KEY,
+        email: email.trim(),
+        amount: amountPesewas,
+        currency: 'GHS',
+        ref: 'CF_' + planId.toUpperCase() + '_' + Math.floor(Math.random() * 1000000000),
+        metadata: {
+          custom_fields: [
+            { display_name: 'Plan', variable_name: 'plan', value: planLabel }
+          ]
+        },
+        callback: async function(response) {
+          userPlan = planId;
+          localStorage.setItem('clipflow_plan', planId);
+          updateAuthUI();
+          showToast(`Payment successful! ${planLabel} unlocked (Ref: ${response.reference})`, 'success');
+
+          if (currentUser && currentUser.id) {
+            await supabaseClient.from('profiles').upsert({
+              id: currentUser.id,
+              email: currentUser.email,
+              plan_tier: planId,
+              paystack_ref: response.reference
+            });
+          }
+        },
+        onClose: function() {
+          showToast('Checkout closed.');
+        }
+      });
+
+      handler.openIframe();
+    }
+
+    // ==================== STUDIO PREFERENCES ====================
+    function openSettingsModal() {
+      document.getElementById('gemini-key-input').value = localStorage.getItem('clipflow_gemini_key') || '';
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+    function saveStudioSettings() {
+      const key = document.getElementById('gemini-key-input').value.trim();
+      localStorage.setItem('clipflow_gemini_key', key);
+      closeSettingsModal();
+      showToast('Studio preferences saved!', 'success');
+    }
+
+    // ==================== AI CONTENT STUDIO ====================
+    async function generateAIContent() {
+      const topic = document.getElementById('ai-prompt-input').value.trim();
+      const format = document.getElementById('ai-format').value;
+      const tone = document.getElementById('ai-tone').value;
+      if (!topic) return showToast('Enter a topic or idea first!', 'error');
+
+      const btn = document.getElementById('ai-generate-btn');
+      btn.disabled = true;
+      btn.textContent = '✨ Writing Viral Script...';
+
+      const geminiKey = localStorage.getItem('clipflow_gemini_key');
+      let resultText = '';
+
+      try {
+        if (geminiKey) {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [{
+                  text: `Write a high-retention short-form video script (${format}, ${tone} tone) about: "${topic}". Start with a punchy 1-line HOOK on the first line, followed by visual cues and spoken lines.`
+                }]
+              }]
+            })
+          });
+          const data = await res.json();
+          resultText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        }
+      } catch (err) {
+        console.warn('Gemini fallback:', err);
+      }
+
+      if (!resultText) {
+        resultText = `HOOK: Nobody talks about this ${topic} secret—and it's costing you results.\n\n[0:00 - 0:04] VISUAL: Close-up direct to camera + bold on-screen text\nSPEECH: "If you're trying to master ${topic}, stop doing what everyone else copies."\n\n[0:04 - 0:15] VISUAL: Show quick step-by-step screen or product demo\nSPEECH: "Instead, focus on these 3 simple shifts that actually move the needle fast."\n\n[0:15 - 0:25] VISUAL: Cut to final result + sticker emphasis\nSPEECH: "Save this video so you don't lose it, and follow for part two!"`;
+      }
+
+      document.getElementById('ai-output-text').textContent = resultText;
+      document.getElementById('ai-output-card').classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = '✨ Generate Hooks & Script';
+    }
+
+    function copyAIOutput() {
+      const text = document.getElementById('ai-output-text').textContent;
+      navigator.clipboard.writeText(text);
+      showToast('Script copied to clipboard!', 'success');
+    }
+
+    function sendHookToEditor() {
+      const full = document.getElementById('ai-output-text').textContent;
+      const firstLine = full.split('\n')[0].replace(/^HOOK:\s*/i, '').trim();
+      switchTab('editor');
+      switchEditorTool('text');
+      addTextLayer(firstLine || 'Watch this till the end');
+      showToast('Hook added as a text layer in Editor!', 'success');
+    }
+
+    // ==================== CAPCUT-STYLE VIDEO EDITOR ENGINE ====================
+    const canvas = document.getElementById('editor-canvas');
+    const ctx = canvas.getContext('2d');
+    const videoEl = document.getElementById('hidden-video-player');
+    const bgmEl = document.getElementById('hidden-bgm-player');
+
+    let clips = [];
+    let selectedClipIndex = -1;
+    let activeClipIndex = 0;
+
+    let textLayers = [];
+    let activeTextId = null;
+
+    let stickers = [];
+    let selectedStickerId = null;
+
+    let adjustments = {
+      brightness: 100,
+      contrast: 100,
+      saturate: 100,
+      zoom: 100
+    };
+
+    let isPlaying = false;
+    let isExporting = false;
+    let playbackSpeed = 1.0;
+    let demoClock = 0;
+    let animFrameId = null;
+    let lastFrameTime = performance.now();
+    let dragTarget = null;
+
+    function setAspectRatio(ratio) {
+      document.querySelectorAll('.ratio-btn').forEach(b => {
+        b.classList.remove('bg-violet-600', 'text-white');
+        b.classList.add('text-zinc-400');
+      });
+      if (ratio === '9:16') {
+        canvas.width = 540; canvas.height = 960;
+        document.getElementById('ratio-9-16').classList.add('bg-violet-600', 'text-white');
+      } else if (ratio === '16:9') {
+        canvas.width = 960; canvas.height = 540;
+        document.getElementById('ratio-16-9').classList.add('bg-violet-600', 'text-white');
+      } else {
+        canvas.width = 720; canvas.height = 720;
+        document.getElementById('ratio-1-1').classList.add('bg-violet-600', 'text-white');
+      }
+      renderCanvasFrame();
+    }
+
+    function switchEditorTool(tool) {
+      ['media', 'text', 'audio', 'stickers', 'filters'].forEach(t => {
+        document.getElementById(`tool-panel-${t}`).classList.toggle('hidden', t !== tool);
+        const btn = document.getElementById(`tool-tab-${t}`);
+        if (t === tool) {
+          btn.classList.add('bg-violet-600', 'text-white');
+          btn.classList.remove('text-zinc-400');
+        } else {
+          btn.classList.remove('bg-violet-600', 'text-white');
+          btn.classList.add('text-zinc-400');
+        }
+      });
+    }
+
+    async function handleVideoUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        const url = URL.createObjectURL(file);
+        const dur = await probeVideoDuration(url);
+        clips.push({
+          id: 'clip_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: file.name,
+          url,
+          isDemo: false,
+          duration: dur || 5,
+          trimStart: 0,
+          trimEnd: dur || 5
+        });
+      }
+
+      if (selectedClipIndex === -1) selectedClipIndex = 0;
+      await loadClipIntoPlayer(0, false);
+      renderClipTimelineUI();
+      showToast(`Added ${files.length} clip(s) to timeline!`, 'success');
+      e.target.value = '';
+    }
+
+    function probeVideoDuration(url) {
+      return new Promise(resolve => {
+        const temp = document.createElement('video');
+        temp.preload = 'metadata';
+        temp.src = url;
+        temp.onloadedmetadata = () => resolve(isFinite(temp.duration) ? temp.duration : 5);
+        temp.onerror = () => resolve(5);
+      });
+    }
+
+    function loadDemoCanvas() {
+      clips.push({
+        id: 'demo_' + Date.now(),
+        name: 'Neon Visualizer Clip',
+        url: null,
+        isDemo: true,
+        duration: 8,
+        trimStart: 0,
+        trimEnd: 8
+      });
+      selectedClipIndex = clips.length - 1;
+      activeClipIndex = selectedClipIndex;
+      demoClock = 0;
+      renderClipTimelineUI();
+      renderCanvasFrame();
+      showToast('Added 8s Neon Demo clip to timeline!', 'success');
+    }
+
+    async function loadClipIntoPlayer(idx, autoPlay = false) {
+      if (idx < 0 || idx >= clips.length) return;
+      activeClipIndex = idx;
+      const clip = clips[idx];
+      if (clip.isDemo) {
+        videoEl.pause();
+        videoEl.removeAttribute('src');
+        demoClock = clip.trimStart;
+      } else {
+        if (videoEl.src !== clip.url) {
+          videoEl.src = clip.url;
+          await new Promise(r => {
+            videoEl.onloadeddata = r;
+            setTimeout(r, 400);
+          });
+        }
+        videoEl.currentTime = clip.trimStart;
+        videoEl.playbackRate = playbackSpeed;
+        if (autoPlay) await videoEl.play().catch(() => {});
+      }
+      renderClipTimelineUI();
+    }
+
+    function getTotalTimelineDuration() {
+      return clips.reduce((sum, c) => sum + Math.max(0.2, c.trimEnd - c.trimStart), 0);
+    }
+
+    function getGlobalCurrentTime() {
+      if (!clips.length) return 0;
+      let elapsed = 0;
+      for (let i = 0; i < activeClipIndex; i++) {
+        elapsed += Math.max(0.2, clips[i].trimEnd - clips[i].trimStart);
+      }
+      const cur = clips[activeClipIndex];
+      if (cur) {
+        const localTime = cur.isDemo ? demoClock : videoEl.currentTime;
+        elapsed += Math.max(0, localTime - cur.trimStart);
+      }
+      return elapsed;
+    }
+
+    function renderClipTimelineUI() {
+      const container = document.getElementById('clip-list-container');
+      const inspector = document.getElementById('active-clip-inspector');
+
+      if (!clips.length) {
+        container.innerHTML = `<div class="w-full text-center py-6 rounded-xl border border-dashed border-white/15 text-xs text-zinc-400">No video clips yet. Tap <strong>+ Add Video Clips</strong> or <strong>✨ Demo Clip</strong> to start editing.</div>`;
+        inspector.classList.add('hidden');
+        updateTimeDisplay();
+        return;
+      }
+
+      container.innerHTML = clips.map((c, idx) => {
+        const segDur = (c.trimEnd - c.trimStart).toFixed(1);
+        const isSel = idx === selectedClipIndex;
+        return `
+          <button onclick="selectClip(${idx})" class="shrink-0 w-32 p-2.5 rounded-xl border text-left transition ${isSel ? 'bg-violet-600/25 border-violet-500 text-white' : 'bg-zinc-900 border-white/10 text-zinc-300'}">
+            <div class="text-[10px] font-extrabold uppercase text-violet-300">Clip ${idx + 1}</div>
+            <div class="text-xs font-bold truncate mt-0.5">${c.name}</div>
+            <div class="text-[10px] font-mono text-zinc-400 mt-1">${segDur}s (${c.trimStart.toFixed(1)}–${c.trimEnd.toFixed(1)}s)</div>
+          </button>
+        `;
+      }).join('');
+
+      if (selectedClipIndex >= 0 && clips[selectedClipIndex]) {
+        const c = clips[selectedClipIndex];
+        inspector.classList.remove('hidden');
+        document.getElementById('selected-clip-label').textContent = `Clip ${selectedClipIndex + 1}: ${c.name}`;
+        const startSlider = document.getElementById('trim-start-slider');
+        const endSlider = document.getElementById('trim-end-slider');
+        startSlider.max = c.duration;
+        endSlider.max = c.duration;
+        startSlider.value = c.trimStart;
+        endSlider.value = c.trimEnd;
+        document.getElementById('trim-start-val').textContent = `${c.trimStart.toFixed(1)}s`;
+        document.getElementById('trim-end-val').textContent = `${c.trimEnd.toFixed(1)}s`;
+      }
+      updateTimeDisplay();
+    }
+
+    async function selectClip(idx) {
+      selectedClipIndex = idx;
+      await loadClipIntoPlayer(idx, isPlaying);
+      renderCanvasFrame();
+    }
+
+    function updateClipTrim(edge, val) {
+      if (selectedClipIndex < 0 || !clips[selectedClipIndex]) return;
+      const c = clips[selectedClipIndex];
+      const num = parseFloat(val);
+      if (edge === 'start') {
+        c.trimStart = Math.min(num, c.trimEnd - 0.3);
+        if (!c.isDemo) videoEl.currentTime = c.trimStart;
+        else demoClock = c.trimStart;
+      } else {
+        c.trimEnd = Math.max(num, c.trimStart + 0.3);
+      }
+      renderClipTimelineUI();
+      renderCanvasFrame();
+    }
+
+    function splitClipAtPlayhead() {
+      if (!clips.length || activeClipIndex < 0) return showToast('Load a clip first to split it.', 'error');
+      const c = clips[activeClipIndex];
+      const splitPoint = c.isDemo ? demoClock : videoEl.currentTime;
+
+      if (splitPoint <= c.trimStart + 0.25 || splitPoint >= c.trimEnd - 0.25) {
+        return showToast('Move the playhead inside the clip before splitting.', 'error');
+      }
+
+      const firstHalf = { ...c, id: 'clip_' + Date.now() + '_a', trimEnd: splitPoint };
+      const secondHalf = { ...c, id: 'clip_' + Date.now() + '_b', trimStart: splitPoint };
+
+      clips.splice(activeClipIndex, 1, firstHalf, secondHalf);
+      selectedClipIndex = activeClipIndex + 1;
+      renderClipTimelineUI();
+      showToast(`Split at ${splitPoint.toFixed(1)}s into 2 clips!`, 'success');
+    }
+
+    function moveSelectedClip(dir) {
+      const target = selectedClipIndex + dir;
+      if (selectedClipIndex < 0 || target < 0 || target >= clips.length) return;
+      const temp = clips[selectedClipIndex];
+      clips[selectedClipIndex] = clips[target];
+      clips[target] = temp;
+      selectedClipIndex = target;
+      loadClipIntoPlayer(target, isPlaying);
+    }
+
+    function deleteSelectedClip() {
+      if (selectedClipIndex < 0) return;
+      clips.splice(selectedClipIndex, 1);
+      selectedClipIndex = clips.length ? Math.max(0, selectedClipIndex - 1) : -1;
+      activeClipIndex = Math.max(0, selectedClipIndex);
+      if (clips.length) loadClipIntoPlayer(activeClipIndex, false);
+      renderClipTimelineUI();
+      renderCanvasFrame();
+      showToast('Clip removed from timeline.');
+    }
+
+    function addTextLayer(initialText = 'Your Caption Here') {
+      const id = 'txt_' + Date.now();
+      textLayers.push({
+        id,
+        text: initialText,
+        x: canvas.width / 2,
+        y: canvas.height * (0.72 - (textLayers.length % 3) * 0.12),
+        size: 34,
+        style: 'pill',
+        anim: 'pop'
+      });
+      activeTextId = id;
+      renderTextLayersUI();
+      renderCanvasFrame();
+    }
+
+    function renderTextLayersUI() {
+      const list = document.getElementById('text-layers-list');
+      const editor = document.getElementById('text-layer-editor');
+
+      if (!textLayers.length) {
+        list.innerHTML = `<p class="text-xs text-zinc-400">No text layers yet. Tap <strong>+ Add Text Layer</strong> above.</p>`;
+        editor.classList.add('hidden');
+        return;
+      }
+
+      editor.classList.remove('hidden');
+      list.innerHTML = textLayers.map((t, i) => `
+        <button onclick="selectTextLayer('${t.id}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${t.id === activeTextId ? 'bg-violet-600 border-violet-400 text-white' : 'bg-zinc-900 border-white/10 text-zinc-400'}">
+          Text ${i + 1}: ${(t.text || 'Empty').slice(0, 14)}
+        </button>
+      `).join('');
+
+      const cur = textLayers.find(t => t.id === activeTextId) || textLayers[0];
+      activeTextId = cur.id;
+      document.getElementById('text-content-input').value = cur.text;
+      document.getElementById('text-style-select').value = cur.style;
+      document.getElementById('text-anim-select').value = cur.anim;
+      document.getElementById('text-size-slider').value = cur.size;
+      document.getElementById('text-size-val').textContent = cur.size;
+    }
+
+    function selectTextLayer(id) {
+      activeTextId = id;
+      renderTextLayersUI();
+    }
+
+    function updateActiveText(field, value) {
+      const cur = textLayers.find(t => t.id === activeTextId);
+      if (!cur) return;
+      cur[field] = value;
+      if (field === 'size') document.getElementById('text-size-val').textContent = value;
+      renderTextLayersUI();
+      renderCanvasFrame();
+    }
+
+    function deleteActiveTextLayer() {
+      textLayers = textLayers.filter(t => t.id !== activeTextId);
+      activeTextId = textLayers.length ? textLayers[0].id : null;
+      renderTextLayersUI();
+      renderCanvasFrame();
+    }
+
+    function handleAudioUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      bgmEl.src = URL.createObjectURL(file);
+      document.getElementById('audio-track-name').textContent = `🎵 ${file.name}`;
+      document.getElementById('audio-track-name').classList.replace('text-zinc-400', 'text-emerald-300');
+      document.getElementById('remove-audio-btn').classList.remove('hidden');
+      updateVolumes();
+      if (isPlaying) bgmEl.play().catch(() => {});
+      showToast('Background music track loaded!', 'success');
+    }
+
+    function removeAudioTrack() {
+      bgmEl.pause();
+      bgmEl.removeAttribute('src');
+      document.getElementById('audio-track-name').textContent = 'No background music track selected';
+      document.getElementById('audio-track-name').classList.replace('text-emerald-300', 'text-zinc-400');
+      document.getElementById('remove-audio-btn').classList.add('hidden');
+    }
+
+    function updateVolumes() {
+      const vVol = document.getElementById('vid-vol-slider').value;
+      const mVol = document.getElementById('bgm-vol-slider').value;
+      document.getElementById('vid-vol-label').textContent = `${vVol}%`;
+      document.getElementById('bgm-vol-label').textContent = `${mVol}%`;
+      videoEl.volume = vVol / 100;
+      bgmEl.volume = mVol / 100;
+    }
+
+    function addSticker(emoji) {
+      const id = 'stk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+      stickers.push({
+        id,
+        emoji,
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        size: 68
+      });
+      selectedStickerId = id;
+      updateStickerControlsUI();
+      renderCanvasFrame();
+    }
+
+    function updateStickerControlsUI() {
+      const box = document.getElementById('sticker-controls');
+      const stk = stickers.find(s => s.id === selectedStickerId);
+      if (!stk) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      document.getElementById('sticker-size-slider').value = stk.size;
+      document.getElementById('sticker-size-val').textContent = stk.size;
+    }
+
+    function resizeSelectedSticker(val) {
+      const stk = stickers.find(s => s.id === selectedStickerId);
+      if (!stk) return;
+      stk.size = Number(val);
+      document.getElementById('sticker-size-val').textContent = val;
+      renderCanvasFrame();
+    }
+
+    function deleteSelectedSticker() {
+      stickers = stickers.filter(s => s.id !== selectedStickerId);
+      selectedStickerId = stickers.length ? stickers[stickers.length - 1].id : null;
+      updateStickerControlsUI();
+      renderCanvasFrame();
+    }
+
+    function clearAllStickers() {
+      stickers = [];
+      selectedStickerId = null;
+      updateStickerControlsUI();
+      renderCanvasFrame();
+    }
+
+    function applyFilterPreset(preset) {
+      const presets = {
+        none: { brightness: 100, contrast: 100, saturate: 100 },
+        vivid: { brightness: 108, contrast: 122, saturate: 138 },
+        cinema: { brightness: 94, contrast: 128, saturate: 85 },
+        bw: { brightness: 105, contrast: 135, saturate: 0 },
+        warm: { brightness: 106, contrast: 112, saturate: 125 }
+      };
+      const p = presets[preset] || presets.none;
+      document.getElementById('adj-bright').value = p.brightness;
+      document.getElementById('adj-contrast').value = p.contrast;
+      document.getElementById('adj-sat').value = p.saturate;
+      updateAdjustments();
+    }
+
+    function updateAdjustments() {
+      adjustments.brightness = Number(document.getElementById('adj-bright').value);
+      adjustments.contrast = Number(document.getElementById('adj-contrast').value);
+      adjustments.saturate = Number(document.getElementById('adj-sat').value);
+      adjustments.zoom = Number(document.getElementById('adj-zoom').value);
+
+      document.getElementById('adj-bright-val').textContent = `${adjustments.brightness}%`;
+      document.getElementById('adj-contrast-val').textContent = `${adjustments.contrast}%`;
+      document.getElementById('adj-sat-val').textContent = `${adjustments.saturate}%`;
+      document.getElementById('adj-zoom-val').textContent = `${adjustments.zoom}%`;
+      renderCanvasFrame();
+    }
+
+    function resetAdjustments() {
+      document.getElementById('adj-bright').value = 100;
+      document.getElementById('adj-contrast').value = 100;
+      document.getElementById('adj-sat').value = 100;
+      document.getElementById('adj-zoom').value = 100;
+      updateAdjustments();
+    }
+
+    async function togglePlayPause() {
+      if (!clips.length) return showToast('Add a video clip or Demo Clip first!', 'error');
+
+      isPlaying = !isPlaying;
+      const btn = document.getElementById('play-pause-btn');
+
+      if (isPlaying) {
+        btn.innerHTML = '⏸ Pause';
+        lastFrameTime = performance.now();
+        const cur = clips[activeClipIndex];
+        if (cur && !cur.isDemo) {
+          if (videoEl.currentTime >= cur.trimEnd - 0.05) {
+            await loadClipIntoPlayer(0, true);
+          } else {
+            await videoEl.play().catch(() => {});
+          }
+        }
+        if (bgmEl.src) bgmEl.play().catch(() => {});
+        playbackLoop();
+      } else {
+        btn.innerHTML = '▶ Play';
+        videoEl.pause();
+        bgmEl.pause();
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+      }
+    }
+
+    function updatePlaybackSpeed(val) {
+      playbackSpeed = parseFloat(val);
+      videoEl.playbackRate = playbackSpeed;
+    }
+
+    async function scrubTimeline(sliderVal) {
+      if (!clips.length) return;
+      const total = getTotalTimelineDuration();
+      const targetGlobal = (sliderVal / 1000) * total;
+
+      let acc = 0;
+      for (let i = 0; i < clips.length; i++) {
+        const seg = Math.max(0.2, clips[i].trimEnd - clips[i].trimStart);
+        if (targetGlobal <= acc + seg || i === clips.length - 1) {
+          const localOffset = Math.max(0, targetGlobal - acc);
+          if (activeClipIndex !== i) {
+            await loadClipIntoPlayer(i, isPlaying);
+          }
+          if (clips[i].isDemo) {
+            demoClock = clips[i].trimStart + localOffset;
+          } else {
+            videoEl.currentTime = clips[i].trimStart + localOffset;
+          }
+          break;
+        }
+        acc += seg;
+      }
+      updateTimeDisplay();
+      renderCanvasFrame();
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toFixed(1).padStart(4, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateTimeDisplay() {
+      const cur = getGlobalCurrentTime();
+      const tot = getTotalTimelineDuration();
+      document.getElementById('time-current').textContent = formatTime(cur);
+      document.getElementById('time-total').textContent = formatTime(tot);
+      const scrubber = document.getElementById('timeline-scrubber');
+      scrubber.value = tot > 0 ? Math.min(1000, Math.round((cur / tot) * 1000)) : 0;
+    }
+
+    async function playbackLoop() {
+      if (!isPlaying) return;
+      const now = performance.now();
+      const dt = ((now - lastFrameTime) / 1000) * playbackSpeed;
+      lastFrameTime = now;
+
+      const cur = clips[activeClipIndex];
+      if (cur) {
+        if (cur.isDemo) {
+          demoClock += dt;
+          if (demoClock >= cur.trimEnd) {
+            await advanceToNextClipOrFinish();
+          }
+        } else {
+          if (videoEl.currentTime >= cur.trimEnd - 0.04 || videoEl.ended) {
+            await advanceToNextClipOrFinish();
+          }
+        }
+      }
+
+      updateTimeDisplay();
+      renderCanvasFrame();
+      if (isPlaying) {
+        animFrameId = requestAnimationFrame(playbackLoop);
+      }
+    }
+
+    async function advanceToNextClipOrFinish() {
+      if (activeClipIndex + 1 < clips.length) {
+        await loadClipIntoPlayer(activeClipIndex + 1, true);
+      } else if (isExporting) {
+        finishRecordingExport();
+      } else {
+        await loadClipIntoPlayer(0, true);
+        if (bgmEl.src) bgmEl.currentTime = 0;
+      }
+    }
+
+    function renderCanvasFrame() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.filter = `brightness(${adjustments.brightness}%) contrast(${adjustments.contrast}%) saturate(${adjustments.saturate}%)`;
+      const scale = adjustments.zoom / 100;
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-W / 2, -H / 2);
+
+      const cur = clips[activeClipIndex];
+      if (!cur) {
+        ctx.fillStyle = '#0f0f13';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#52525b';
+        ctx.font = '700 22px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ClipFlow Studio Canvas', W / 2, H / 2 - 12);
+        ctx.font = '500 15px Inter, sans-serif';
+        ctx.fillText('Add video clips or tap Demo Clip to begin', W / 2, H / 2 + 18);
+      } else if (cur.isDemo) {
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, '#1e1b4b');
+        grad.addColorStop(0.5, '#09090b');
+        grad.addColorStop(1, '#134e4a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        const pulse = 90 + Math.sin(demoClock * 4) * 25;
+        const radial = ctx.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, pulse * 2.2);
+        radial.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+        radial.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = radial;
+        ctx.fillRect(0, 0, W, H);
+
+        const bars = 13;
+        const barW = 10;
+        const gap = 10;
+        const startX = W / 2 - ((bars * (barW + gap)) / 2);
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < bars; i++) {
+          const barH = 30 + Math.abs(Math.sin(demoClock * 5 + i * 0.7)) * 110;
+          ctx.beginPath();
+          ctx.roundRect(startX + i * (barW + gap), H / 2 - barH / 2, barW, barH, 6);
+          ctx.fill();
+        }
+      } else if (videoEl.readyState >= 2) {
+        const vw = videoEl.videoWidth || W;
+        const vh = videoEl.videoHeight || H;
+        const ratio = Math.max(W / vw, H / vh);
+        const dw = vw * ratio;
+        const dh = vh * ratio;
+        ctx.drawImage(videoEl, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      }
+      ctx.restore();
+
+      for (const stk of stickers) {
+        ctx.save();
+        ctx.font = `${stk.size}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(stk.emoji, stk.x, stk.y);
+        ctx.restore();
+      }
+
+      const globalT = getGlobalCurrentTime();
+      for (const layer of textLayers) {
+        if (!layer.text.trim()) continue;
+        ctx.save();
+
+        let alpha = 1;
+        let offsetY = 0;
+        let popScale = 1;
+        const animProgress = Math.min(1, (globalT % 4) / 0.35);
+        if (layer.anim === 'fade') alpha = animProgress;
+        if (layer.anim === 'slide') offsetY = (1 - animProgress) * 35;
+        if (layer.anim === 'pop') popScale = 0.75 + 0.25 * Math.sin(animProgress * (Math.PI / 2));
+
+        ctx.globalAlpha = alpha;
+        ctx.translate(layer.x, layer.y + offsetY);
+        ctx.scale(popScale, popScale);
+
+        ctx.font = `900 ${layer.size}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const lines = layer.text.split('\n');
+        const lineHeight = layer.size * 1.25;
+
+        lines.forEach((line, idx) => {
+          const yPos = (idx - (lines.length - 1) / 2) * lineHeight;
+          const metrics = ctx.measureText(line);
+          const padX = 20;
+          const padY = 10;
+          const boxW = metrics.width + padX * 2;
+          const boxH = layer.size + padY;
+
+          if (layer.style === 'pill') {
+            ctx.fillStyle = '#7c3aed';
+            ctx.beginPath();
+            ctx.roundRect(-boxW / 2, yPos - boxH / 2, boxW, boxH, 16);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(line, 0, yPos);
+          } else if (layer.style === 'box') {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.roundRect(-boxW / 2, yPos - boxH / 2, boxW, boxH, 10);
+            ctx.fill();
+            ctx.fillStyle = '#09090b';
+            ctx.fillText(line, 0, yPos);
+          } else if (layer.style === 'outline') {
+            ctx.lineWidth = 7;
+            ctx.strokeStyle = '#000000';
+            ctx.strokeText(line, 0, yPos);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(line, 0, yPos);
+          } else if (layer.style === 'neon') {
+            ctx.shadowColor = '#22d3ee';
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = '#ecfeff';
+            ctx.fillText(line, 0, yPos);
+          } else {
+            ctx.shadowColor = 'rgba(0,0,0,0.85)';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(line, 0, yPos);
+          }
+        });
+
+        ctx.restore();
+      }
+    }
+
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * canvas.width,
+        y: ((clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    function handleCanvasPointerDown(e) {
+      const pos = getCanvasCoords(e);
+
+      for (let i = stickers.length - 1; i >= 0; i--) {
+        const s = stickers[i];
+        if (Math.hypot(pos.x - s.x, pos.y - s.y) <= s.size * 0.7) {
+          selectedStickerId = s.id;
+          updateStickerControlsUI();
+          dragTarget = { type: 'sticker', id: s.id, offsetX: pos.x - s.x, offsetY: pos.y - s.y };
+          return;
+        }
+      }
+
+      for (let i = textLayers.length - 1; i >= 0; i--) {
+        const t = textLayers[i];
+        if (Math.abs(pos.x - t.x) <= 180 && Math.abs(pos.y - t.y) <= 60) {
+          activeTextId = t.id;
+          renderTextLayersUI();
+          dragTarget = { type: 'text', id: t.id, offsetX: pos.x - t.x, offsetY: pos.y - t.y };
+          return;
+        }
+      }
+    }
+
+    function handleCanvasPointerMove(e) {
+      if (!dragTarget) return;
+      e.preventDefault();
+      const pos = getCanvasCoords(e);
+      if (dragTarget.type === 'sticker') {
+        const s = stickers.find(item => item.id === dragTarget.id);
+        if (s) {
+          s.x = pos.x - dragTarget.offsetX;
+          s.y = pos.y - dragTarget.offsetY;
+        }
+      } else if (dragTarget.type === 'text') {
+        const t = textLayers.find(item => item.id === dragTarget.id);
+        if (t) {
+          t.x = pos.x - dragTarget.offsetX;
+          t.y = pos.y - dragTarget.offsetY;
+        }
+      }
+      renderCanvasFrame();
+    }
+
+    function handleCanvasPointerUp() {
+      dragTarget = null;
+    }
+
+    canvas.addEventListener('mousedown', handleCanvasPointerDown);
+    window.addEventListener('mousemove', handleCanvasPointerMove);
+    window.addEventListener('mouseup', handleCanvasPointerUp);
+    canvas.addEventListener('touchstart', handleCanvasPointerDown, { passive: false });
+    window.addEventListener('touchmove', handleCanvasPointerMove, { passive: false });
+    window.addEventListener('touchend', handleCanvasPointerUp);
+
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let exportProgressTimer = null;
+
+    async function exportFullVideo() {
+      if (!clips.length) return showToast('Add at least one video clip or Demo Clip before exporting!', 'error');
+      if (isExporting) return;
+
+      isExporting = true;
+      isPlaying = false;
+      videoEl.pause();
+      bgmEl.pause();
+
+      const overlay = document.getElementById('export-overlay');
+      const statusText = document.getElementById('export-status-text');
+      const progressBar = document.getElementById('export-progress-bar');
+      overlay.classList.remove('hidden');
+      progressBar.style.width = '0%';
+
+      const canvasStream = canvas.captureStream(30);
+      const tracks = [...canvasStream.getVideoTracks()];
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const audioCtx = new AudioCtx();
+          const dest = audioCtx.createMediaStreamDestination();
+          if (!videoEl._sourceNode) {
+            videoEl._sourceNode = audioCtx.createMediaElementSource(videoEl);
+          }
+          videoEl._sourceNode.connect(dest);
+          videoEl._sourceNode.connect(audioCtx.destination);
+
+          if (bgmEl.src) {
+            if (!bgmEl._sourceNode) {
+              bgmEl._sourceNode = audioCtx.createMediaElementSource(bgmEl);
+            }
+            bgmEl._sourceNode.connect(dest);
+            bgmEl._sourceNode.connect(audioCtx.destination);
+          }
+          dest.stream.getAudioTracks().forEach(t => tracks.push(t));
+        }
+      } catch (audioErr) {
+        console.warn('Audio track mix fallback:', audioErr);
+      }
+
+      const combinedStream = new MediaStream(tracks);
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 4000000 });
+      mediaRecorder.ondataavailable = e => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ClipFlow_Export_${Date.now()}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        overlay.classList.add('hidden');
+        isExporting = false;
+        isPlaying = false;
+        document.getElementById('play-pause-btn').innerHTML = '▶ Play';
+        showToast('Full-length video exported and downloaded!', 'success');
+      };
+
+      await loadClipIntoPlayer(0, true);
+      if (bgmEl.src) {
+        bgmEl.currentTime = 0;
+        bgmEl.play().catch(() => {});
+      }
+
+      mediaRecorder.start(200);
+      isPlaying = true;
+      lastFrameTime = performance.now();
+      playbackLoop();
+
+      const totalDur = getTotalTimelineDuration();
+      exportProgressTimer = setInterval(() => {
+        if (!isExporting) return clearInterval(exportProgressTimer);
+        const pct = Math.min(99, Math.round((getGlobalCurrentTime() / Math.max(0.5, totalDur)) * 100));
+        progressBar.style.width = `${pct}%`;
+        statusText.textContent = `Rendering full-length video (${pct}%)...`;
+      }, 200);
+    }
+
+    function finishRecordingExport() {
+      clearInterval(exportProgressTimer);
+      isPlaying = false;
+      videoEl.pause();
+      bgmEl.pause();
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+
+    // Initial boot render
+    renderTextLayersUI();
+    renderCanvasFrame();
+  </script>
+</body>
+</html>
